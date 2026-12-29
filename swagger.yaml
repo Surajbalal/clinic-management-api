@@ -34,7 +34,7 @@ paths:
               $ref: '#/components/schemas/RegisterRequest'
       responses:
         '201':
-          description: Registered
+          description: Registered (returns accessToken, refreshToken, and legacy token alias)
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
@@ -58,9 +58,53 @@ paths:
                   type: string
       responses:
         '200':
-          description: Logged in
+          description: Logged in (returns accessToken, refreshToken, and legacy token alias)
         '401':
           description: Invalid email or password
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue a new access/refresh token pair
+      description: >
+        Revokes the submitted refresh token and returns a new pair. Presenting a
+        previously revoked refresh token revokes all active refresh tokens for
+        that user and returns 401.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Tokens rotated (returns accessToken, refreshToken, and legacy token alias)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid, expired, or reused refresh token
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke a refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Logged out (refresh token revoked if present)
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/doctors:
     get:
       tags: [Doctors]

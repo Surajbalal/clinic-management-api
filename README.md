@@ -63,8 +63,10 @@ See `.env.example`.
 | --- | --- |
 | `PORT` | HTTP port, default `3000` |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL connection |
-| `JWT_SECRET` | Secret used to sign login tokens |
-| `JWT_EXPIRES_IN` | Token lifetime, default `7d` |
+| `JWT_ACCESS_SECRET` | Secret used to sign short-lived access tokens (falls back to `JWT_SECRET` if unset) |
+| `JWT_REFRESH_SECRET` | Separate secret used to sign rotating refresh tokens |
+| `JWT_ACCESS_EXPIRES_IN` | Access token lifetime, default `15m` |
+| `JWT_REFRESH_EXPIRES_IN` | Refresh token lifetime, default `7d` |
 | `UPLOAD_DIR` | Folder for stored report files |
 | `SMTP_*` | Optional mail settings |
 
@@ -84,8 +86,10 @@ All JSON responses use `{ "success": true, "data": ... }` or `{ "success": false
 
 | Method | Path | Who | Purpose |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register` | Public | Register a patient or doctor |
-| POST | `/api/auth/login` | Public | Log in and receive a JWT |
+| POST | `/api/auth/register` | Public | Register a patient or doctor; returns `accessToken`, `refreshToken`, and legacy `token` alias |
+| POST | `/api/auth/login` | Public | Log in; returns `accessToken`, `refreshToken`, and legacy `token` alias |
+| POST | `/api/auth/refresh` | Public | Rotate `refreshToken` and issue a new token pair (reusing a revoked token revokes all user sessions) |
+| POST | `/api/auth/logout` | Public | Revoke the supplied `refreshToken` |
 | GET | `/api/doctors?specialization=` | Authenticated | Search doctors by specialization |
 | GET | `/api/patients/me` | Patient | View date of birth, blood group, and allergies |
 | PUT | `/api/patients/me` | Patient | Update date of birth, blood group, and allergies |

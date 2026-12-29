@@ -29,8 +29,10 @@ services:
       DB_USER: root
       DB_PASSWORD: root
       DB_NAME: clinic_management
-      JWT_SECRET: change-this-docker-secret
-      JWT_EXPIRES_IN: 7d
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-this-docker-access-secret}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-this-docker-refresh-secret}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
       UPLOAD_DIR: uploads
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

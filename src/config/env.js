@@ -10,6 +10,13 @@ function required(name) {
   return value;
 }
 
+function requiredAny(...names) {
+  for (const name of names) {
+    if (process.env[name]) return process.env[name];
+  }
+  throw new Error(`Missing required environment variable: ${names[0]}`);
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT || 3000),
@@ -21,8 +28,10 @@ export const env = {
     database: required('DB_NAME'),
   },
   jwt: {
-    secret: required('JWT_SECRET'),
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+    accessSecret: requiredAny('JWT_ACCESS_SECRET', 'JWT_SECRET'),
+    refreshSecret: required('JWT_REFRESH_SECRET'),
+    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   },
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
   smtp: {

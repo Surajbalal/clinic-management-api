@@ -12,15 +12,26 @@ export function authenticate(req, res, next) {
   }
 
   try {
-    const payload = jwt.verify(token, env.jwt.secret);
+    const payload = jwt.verify(token, env.jwt.accessSecret);
+    const userId = Number(payload.sub);
+
+    if (payload.type !== 'access' || !Number.isInteger(userId) || userId <= 0) {
+      next(unauthorized('Invalid access token'));
+      return;
+    }
+
     req.user = {
-      id: Number(payload.sub),
+      id: userId,
       role: payload.role,
       email: payload.email,
     };
     next();
-  } catch {
-    next(unauthorized('Invalid or expired token'));
+  } catch (error) {
+    if (error.name === 'TokenExpiredError') {
+      next(unauthorized('Access token has expired. Please refresh your token.'));
+      return;
+    }
+    next(unauthorized('Invalid access token'));
   }
 }
 
