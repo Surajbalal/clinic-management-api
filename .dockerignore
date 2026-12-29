@@ -1,0 +1,9 @@
+node_modules
+.env
+.git
+uploads/*
+!uploads/.gitkeep
+assignment-brief.pdf
+tests
+postman
+*.log
