@@ -108,6 +108,15 @@ All JSON responses use `{ "success": true, "data": ... }` or `{ "success": false
 | GET | `/api/reports/:id/download` | Owner, or doctor with access | Download a report |
 | DELETE | `/api/reports/:id` | Owning patient | Delete the report row and the stored file |
 
+### Rate limiting
+
+In-memory rate limiting is enabled via `express-rate-limit` (no extra environment variables required):
+
+- **Global (`/api/*`, excluding `/api/health`)**: `200` requests per IP per 15 minutes.
+- **Auth (`POST /api/auth/register`, `/login`, `/refresh`)**: `20` requests per IP per 15 minutes.
+- Responses include standard `RateLimit-*` headers and return HTTP `429` in the `{ "success": false, "message": "..." }` format when exceeded.
+- For multi-instance deployments, swap the default in-memory store for a shared Redis store using `rate-limit-redis`.
+
 ### Appointment rules
 
 Statuses are `REQUESTED`, `ACCEPTED`, `REJECTED`, and `COMPLETED`.
