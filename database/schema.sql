@@ -90,3 +90,20 @@ CREATE TABLE IF NOT EXISTS doctor_notes (
   CONSTRAINT fk_notes_doctor
     FOREIGN KEY (doctor_id) REFERENCES users (id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  revoked_at DATETIME NULL DEFAULT NULL,
+  replaced_by_token_hash CHAR(64) NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_refresh_tokens_hash (token_hash),
+  KEY idx_refresh_tokens_user (user_id),
+  KEY idx_refresh_tokens_user_revoked (user_id, revoked_at),
+  KEY idx_refresh_tokens_expires (expires_at),
+  CONSTRAINT fk_refresh_tokens_user
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB;

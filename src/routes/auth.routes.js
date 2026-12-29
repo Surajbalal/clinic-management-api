@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
-import { login, register } from '../controllers/auth.controller.js';
+import { login, logout, refresh, register } from '../controllers/auth.controller.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
 
@@ -90,7 +90,25 @@ const loginValidation = [
     .withMessage('password is required'),
 ];
 
+const refreshTokenValidation = [
+  body('refreshToken')
+    .notEmpty()
+    .withMessage('refreshToken is required')
+    .bail()
+    .isString()
+    .withMessage('refreshToken must be a string')
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage('refreshToken is required')
+    .bail()
+    .isLength({ max: 2048 })
+    .withMessage('refreshToken must be between 1 and 2048 characters'),
+];
+
 router.post('/register', registerValidation, validate, asyncHandler(register));
 router.post('/login', loginValidation, validate, asyncHandler(login));
+router.post('/refresh', refreshTokenValidation, validate, asyncHandler(refresh));
+router.post('/logout', refreshTokenValidation, validate, asyncHandler(logout));
 
 export default router;

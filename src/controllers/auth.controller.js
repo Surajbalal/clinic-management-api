@@ -4,7 +4,12 @@ import {
   readPassword,
   readString,
 } from '../lib/validate.js';
-import { loginUser, registerUser } from '../services/auth.service.js';
+import {
+  loginUser,
+  logoutUser,
+  refreshAuthTokens,
+  registerUser,
+} from '../services/auth.service.js';
 
 export async function register(req, res) {
   const errors = [];
@@ -47,5 +52,30 @@ export async function login(req, res) {
     success: true,
     message: 'Logged in successfully',
     data,
+  });
+}
+
+export async function refresh(req, res) {
+  const errors = [];
+  const refreshToken = readString(req.body?.refreshToken, 'refreshToken', errors, { min: 1, max: 2048 });
+  collectErrors(errors);
+
+  const data = await refreshAuthTokens(refreshToken);
+  res.json({
+    success: true,
+    message: 'Token refreshed successfully',
+    data,
+  });
+}
+
+export async function logout(req, res) {
+  const errors = [];
+  const refreshToken = readString(req.body?.refreshToken, 'refreshToken', errors, { min: 1, max: 2048 });
+  collectErrors(errors);
+
+  await logoutUser(refreshToken);
+  res.json({
+    success: true,
+    message: 'Logged out successfully',
   });
 }
