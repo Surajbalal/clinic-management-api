@@ -1,5 +1,4 @@
 import { collectErrors, readId, readString } from '../lib/validate.js';
-import { uploadReport } from '../middleware/upload.js';
 import {
   createReport,
   deleteReport,
@@ -8,23 +7,7 @@ import {
   removeUploadedFile,
 } from '../services/report.service.js';
 
-function runUpload(req, res) {
-  return new Promise((resolve, reject) => {
-    uploadReport(req, res, (error) => {
-      if (error) reject(error);
-      else resolve();
-    });
-  });
-}
-
 export async function upload(req, res) {
-  try {
-    await runUpload(req, res);
-  } catch (error) {
-    await removeUploadedFile(req.file?.filename);
-    throw error;
-  }
-
   const errors = [];
   const title = readString(req.body?.title, 'title', errors, { min: 1, max: 200 });
   if (!req.file) errors.push('file is required');

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
 import { env } from '../config/env.js';
@@ -30,3 +31,16 @@ export const uploadReport = multer({
     cb(null, true);
   },
 }).single('file');
+
+export function handleReportUpload(req, res, next) {
+  uploadReport(req, res, async (error) => {
+    if (error) {
+      if (req.file?.filename) {
+        await fsp.unlink(path.join(uploadRoot, req.file.filename)).catch(() => {});
+      }
+      next(error);
+      return;
+    }
+    next();
+  });
+}
