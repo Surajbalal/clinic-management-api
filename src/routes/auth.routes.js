@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body } from 'express-validator';
 import { login, logout, refresh, register } from '../controllers/auth.controller.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { authLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
 
 const router = Router();
@@ -106,9 +107,9 @@ const refreshTokenValidation = [
     .withMessage('refreshToken must be between 1 and 2048 characters'),
 ];
 
-router.post('/register', registerValidation, validate, asyncHandler(register));
-router.post('/login', loginValidation, validate, asyncHandler(login));
-router.post('/refresh', refreshTokenValidation, validate, asyncHandler(refresh));
+router.post('/register', authLimiter, registerValidation, validate, asyncHandler(register));
+router.post('/login', authLimiter, loginValidation, validate, asyncHandler(login));
+router.post('/refresh', authLimiter, refreshTokenValidation, validate, asyncHandler(refresh));
 router.post('/logout', refreshTokenValidation, validate, asyncHandler(logout));
 
 export default router;
