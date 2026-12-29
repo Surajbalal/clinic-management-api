@@ -6,6 +6,8 @@ info:
     Backend API for patient profiles, doctor search, appointments, email
     notifications, medical reports, and doctor notes.
 servers:
+  - url: https://13.48.9.220
+    description: Production server (EC2 Elastic IP)
   - url: http://localhost:3000
     description: Local server
 tags:

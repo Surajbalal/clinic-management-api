@@ -1,6 +1,5 @@
 import cors from 'cors';
 import express from 'express';
-import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { globalLimiter } from './middleware/rateLimit.js';
 import healthRoutes from './routes/health.routes.js';
@@ -13,7 +12,10 @@ import reportRoutes from './routes/report.routes.js';
 
 const app = express();
 
-app.use(helmet());
+// Trust the single Nginx reverse proxy hop so req.ip reflects the real client IP
+// from X-Forwarded-For without triggering permissive trust-proxy warnings.
+app.set('trust proxy', 1);
+
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 

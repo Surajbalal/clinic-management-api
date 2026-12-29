@@ -51,9 +51,105 @@ One-command start of MySQL and the API:
 docker compose up --build
 ```
 
-The schema in `database/schema.sql` is applied automatically on the first database start. The API is available at `http://localhost:3000`.
+The schema in `database/schema.sql` is applied automatically on the first database start. The API binds to `127.0.0.1:3000` (local-only, behind Nginx at `https://13.48.9.220` in production), and MySQL port `3306` remains private on the internal Docker network.
 
 To send real email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` before starting Compose. If SMTP is not configured, or if sending fails, the appointment is still saved and the status change is kept.
+
+### Testing Nginx Reverse Proxy Locally
+
+To test the Nginx proxy headers, timeouts, and upload size limit locally without changing `docker-compose.yml`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local-nginx.yml up -d --build
+curl -i http://localhost:8080/api/health
+```
+
+Stop the local stack when done:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local-nginx.yml down
+```
+
+## Production Architecture
+
+```text
+Internet (HTTPS: 13.48.9.220)
+   |
+   v
+AWS EC2 — Elastic IP 13.48.9.220
+  Security Group: inbound 80 & 443 open (3000 & 3306 closed publicly)
+   |
+   v
+Nginx Reverse Proxy (ports 80/443, Let's Encrypt IP TLS certificate)
+   |  (X-Real-IP, X-Forwarded-For, X-Forwarded-Proto; client_max_body_size 15M)
+   v
+Docker: Node.js + Express API (127.0.0.1:3000, trust proxy = 1)
+   |
+   v
+Docker: MySQL 8 (internal Docker network, port 3306 private)
+```
+
+## Manual Production Deployment on EC2
+
+Run these steps manually after merging this branch to `main`:
+
+### 1. AWS Security Group
+
+- In the EC2 Security Group **Inbound rules**:
+  - Allow HTTP (`80`) from `0.0.0.0/0` (and `::/0` if IPv6 is enabled).
+  - Allow HTTPS (`443`) from `0.0.0.0/0` (and `::/0` if IPv6 is enabled).
+  - Keep SSH (`22`) restricted to your own IP.
+  - **Do NOT open ports `3000` or `3306` publicly.**
+
+### 2. Pull Code, Generate JWT Secrets, and Start Docker
+
+```bash
+cd ~/clinic-management-api
+git pull origin main
+
+# Generate two separate strong secrets for JWT_ACCESS_SECRET and JWT_REFRESH_SECRET
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+
+# Update .env (set DB_HOST=db, DB_USER, DB_PASSWORD, DB_NAME, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET)
+nano .env
+
+# Rebuild and recreate the API container with the locked-down 127.0.0.1:3000 binding
+docker compose up -d --build --force-recreate api
+docker compose ps
+```
+
+### 3. Configure Nginx & Enable HTTPS (Let's Encrypt IP Certificate)
+
+IP address certificates require **Certbot 5.4+** and use Let's Encrypt's **6-day `shortlived` profile** (Certbot handles automatic renewals using the `/.well-known/acme-challenge/` path kept open on port `80`).
+
+```bash
+# Install Nginx (if not already installed) and create the ACME webroot
+sudo apt update
+sudo apt install -y nginx
+sudo mkdir -p /var/www/certbot
+
+# Copy the version-controlled Nginx template and enable it
+sudo cp deploy/nginx/clinic-api.conf /etc/nginx/sites-available/clinic-api
+sudo ln -sf /etc/nginx/sites-available/clinic-api /etc/nginx/sites-enabled/clinic-api
+sudo rm -f /etc/nginx/sites-enabled/default
+
+# Test and reload Nginx
+sudo nginx -t && sudo systemctl reload nginx
+
+# Ensure Certbot 5.4+ is installed, then issue the Let's Encrypt IP certificate
+sudo certbot certonly --preferred-profile shortlived --webroot --webroot-path /var/www/certbot --ip-address 13.48.9.220 --deploy-hook "systemctl reload nginx"
+
+# Uncomment the HTTPS server block and the port 80 redirect in /etc/nginx/sites-available/clinic-api
+sudo nano /etc/nginx/sites-available/clinic-api
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 4. Verify Production
+
+```bash
+curl -i https://13.48.9.220/api/health
+```
 
 ## Environment
 
@@ -141,7 +237,7 @@ Statuses are `REQUESTED`, `ACCEPTED`, `REJECTED`, and `COMPLETED`.
 - Postman collection: `postman/Clinic-Management.postman_collection.json`
 - Database schema export: `database/schema.sql`
 
-Import the Postman collection, set `baseUrl` to `http://localhost:3000`, then run register and login. The collection stores the returned token.
+Import the Postman collection, set `baseUrl` to `https://13.48.9.220` (or `http://localhost:3000` for local development), then run register and login. The collection stores `accessToken` and `refreshToken` automatically.
 
 ## Tests
 
@@ -156,7 +252,7 @@ These tests cover appointment status rules and report file checks. They do not n
 Register a doctor:
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/register \
+curl -X POST https://13.48.9.220/api/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"name":"Dr Meera Shah","email":"meera@example.com","password":"password1","role":"DOCTOR","specialization":"Cardiology"}'
 ```
@@ -164,7 +260,7 @@ curl -X POST http://localhost:3000/api/auth/register \
 Register a patient:
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/register \
+curl -X POST https://13.48.9.220/api/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"name":"Asha Verma","email":"asha@example.com","password":"password1","role":"PATIENT"}'
 ```
@@ -172,8 +268,8 @@ curl -X POST http://localhost:3000/api/auth/register \
 Request an appointment:
 
 ```bash
-curl -X POST http://localhost:3000/api/appointments \
-  -H "Authorization: Bearer $TOKEN" \
+curl -X POST https://13.48.9.220/api/appointments \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"doctorId":1,"appointmentDate":"2026-12-30","reason":"Chest pain follow-up"}'
 ```
