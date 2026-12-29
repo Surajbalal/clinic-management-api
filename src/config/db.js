@@ -12,15 +12,8 @@ export const pool = mysql.createPool({
   dateStrings: true,
 });
 
-// Test the connection on startup
-async function testConnection() {
-  try {
-    const connection = await pool.getConnection();
-    console.log('MySQL connected successfully');
-    connection.release(); // Return the connection back to the pool
-  } catch (error) {
-    console.error('MySQL connection failed:', error.message);
-  }
+export async function testConnection() {
+  const connection = await pool.getConnection();
+  connection.release();
+  console.log('MySQL connected successfully');
 }
-
-testConnection();
