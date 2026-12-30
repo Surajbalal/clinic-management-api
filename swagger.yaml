@@ -3,14 +3,16 @@ info:
   title: Clinic Management API
   version: 1.0.0
   description: >
-    Backend API for patient profiles, doctor search, appointments, email
-    notifications, medical reports, and doctor notes.
+    Static OpenAPI 3.0.3 specification for patient profiles, doctor search,
+    appointments, email notifications, medical reports, and doctor notes.
+    Interactive Swagger UI is not mounted by the API server.
 servers:
   - url: https://13.48.9.220
     description: Production server (EC2 Elastic IP)
   - url: http://localhost:3000
-    description: Local server
+    description: Local development server
 tags:
+  - name: Health
   - name: Auth
   - name: Doctors
   - name: Patients
@@ -20,10 +22,36 @@ tags:
 paths:
   /api/health:
     get:
+      tags: [Health]
       summary: Health check
+      description: Runs a lightweight database check (SELECT 1). Excluded from rate limiting.
       responses:
         '200':
           description: API and database are reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Clinic API is healthy
+        '503':
+          description: Database is unreachable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: 'Service unavailable: database is unreachable'
   /api/auth/register:
     post:
       tags: [Auth]
@@ -41,10 +69,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           description: Email already registered
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/auth/login:
     post:
       tags: [Auth]
-      summary: Verify credentials and return a JWT
+      summary: Verify credentials and return an access and refresh token pair
       requestBody:
         required: true
         content:
@@ -61,8 +91,12 @@ paths:
       responses:
         '200':
           description: Logged in (returns accessToken, refreshToken, and legacy token alias)
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           description: Invalid email or password
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/auth/refresh:
     post:
       tags: [Auth]
@@ -88,10 +122,13 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           description: Invalid, expired, or reused refresh token
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/auth/logout:
     post:
       tags: [Auth]
       summary: Revoke a refresh token
+      description: Idempotently revokes the supplied refresh token if present and active. Uses the global rate limiter only.
       requestBody:
         required: true
         content:
@@ -107,6 +144,8 @@ paths:
           description: Logged out (refresh token revoked if present)
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/doctors:
     get:
       tags: [Doctors]
@@ -119,12 +158,18 @@ paths:
           required: true
           schema:
             type: string
+            minLength: 2
+            maxLength: 120
           description: Case-insensitive exact specialization
       responses:
         '200':
           description: Matching doctors
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/patients/me:
     get:
       tags: [Patients]
@@ -134,8 +179,14 @@ paths:
       responses:
         '200':
           description: Patient profile
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     put:
       tags: [Patients]
       summary: Update date of birth, blood group, and allergies
@@ -152,8 +203,12 @@ paths:
           description: Updated profile
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/patients/{patientId}:
     get:
       tags: [Patients]
@@ -166,10 +221,16 @@ paths:
       responses:
         '200':
           description: Patient profile
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/patients/{patientId}/reports:
     get:
       tags: [Reports]
@@ -182,8 +243,16 @@ paths:
       responses:
         '200':
           description: Patient reports
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/appointments:
     post:
       tags: [Appointments]
@@ -200,18 +269,27 @@ paths:
               properties:
                 doctorId:
                   type: integer
+                  minimum: 1
                 appointmentDate:
                   type: string
                   format: date
                 reason:
                   type: string
+                  minLength: 3
+                  maxLength: 500
       responses:
         '201':
           description: Appointment created with status REQUESTED. The doctor is emailed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           description: Doctor not found
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     get:
       tags: [Appointments]
       summary: List the authenticated user's appointments
@@ -220,6 +298,10 @@ paths:
       responses:
         '200':
           description: Appointment list
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/appointments/{id}:
     get:
       tags: [Appointments]
@@ -231,10 +313,16 @@ paths:
       responses:
         '200':
           description: Appointment
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/appointments/{id}/status:
     patch:
       tags: [Appointments]
@@ -263,8 +351,14 @@ paths:
           description: Status updated
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/appointments/{id}/notes:
     post:
       tags: [Notes]
@@ -283,11 +377,21 @@ paths:
               properties:
                 content:
                   type: string
+                  minLength: 1
+                  maxLength: 5000
       responses:
         '201':
           description: Note added
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     get:
       tags: [Notes]
       summary: Patient or authorized doctor reads notes
@@ -298,8 +402,16 @@ paths:
       responses:
         '200':
           description: Notes
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/notes/{id}:
     patch:
       tags: [Notes]
@@ -319,15 +431,25 @@ paths:
               properties:
                 content:
                   type: string
+                  minLength: 1
+                  maxLength: 5000
       responses:
         '200':
           description: Note updated
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           description: Patients cannot edit or delete doctor notes
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     delete:
       tags: [Notes]
       summary: Doctor deletes a note
-      description: Patients cannot delete doctor notes.
+      description: Patients cannot delete doctor notes. A completed appointment must keep at least one doctor note.
       security:
         - bearerAuth: []
       parameters:
@@ -335,8 +457,16 @@ paths:
       responses:
         '200':
           description: Note deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           description: Patients cannot edit or delete doctor notes
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/reports:
     post:
       tags: [Reports]
@@ -354,6 +484,8 @@ paths:
               properties:
                 title:
                   type: string
+                  minLength: 1
+                  maxLength: 200
                 file:
                   type: string
                   format: binary
@@ -362,8 +494,14 @@ paths:
           description: Report uploaded
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '413':
           description: File is larger than 5 MB
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     get:
       tags: [Reports]
       summary: Patient lists their reports
@@ -372,6 +510,12 @@ paths:
       responses:
         '200':
           description: Report list
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/reports/{id}/download:
     get:
       tags: [Reports]
@@ -388,10 +532,16 @@ paths:
               schema:
                 type: string
                 format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/reports/{id}:
     delete:
       tags: [Reports]
@@ -403,10 +553,16 @@ paths:
       responses:
         '200':
           description: Report deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     bearerAuth:
@@ -420,33 +576,65 @@ components:
       required: true
       schema:
         type: integer
+        minimum: 1
     AppointmentId:
       in: path
       name: id
       required: true
       schema:
         type: integer
+        minimum: 1
     NoteId:
       in: path
       name: id
       required: true
       schema:
         type: integer
+        minimum: 1
     ReportId:
       in: path
       name: id
       required: true
       schema:
         type: integer
+        minimum: 1
   responses:
     BadRequest:
       description: Validation failed
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              message:
+                type: string
+                example: Validation failed
+              errors:
+                type: array
+                items:
+                  type: string
     Unauthorized:
-      description: Missing or invalid token
+      description: Missing, invalid, or expired access token
     Forbidden:
       description: Role or access rule failed
     NotFound:
       description: Resource not found
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              message:
+                type: string
+                example: Too many requests. Please try again later.
   schemas:
     RegisterRequest:
       type: object
@@ -454,17 +642,23 @@ components:
       properties:
         name:
           type: string
+          minLength: 2
+          maxLength: 120
         email:
           type: string
           format: email
+          maxLength: 255
         password:
           type: string
           minLength: 8
+          maxLength: 72
         role:
           type: string
           enum: [PATIENT, DOCTOR]
         specialization:
           type: string
+          minLength: 2
+          maxLength: 120
           description: Required when role is DOCTOR
     ProfileUpdate:
       type: object
@@ -479,4 +673,5 @@ components:
           nullable: true
         allergies:
           type: string
+          maxLength: 2000
           nullable: true
