@@ -51,19 +51,21 @@ function request(
 }
 
 const saveTokens = [
+  "const store = pm.environment.name ? pm.environment : pm.collectionVariables;",
   "const json = pm.response.json();",
   "if (json.data && json.data.accessToken) {",
-  "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+  "  store.set('accessToken', json.data.accessToken);",
   "}",
   "if (json.data && json.data.refreshToken) {",
-  "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+  "  store.set('refreshToken', json.data.refreshToken);",
   "}",
 ];
 
 const clearTokens = [
+  "const store = pm.environment.name ? pm.environment : pm.collectionVariables;",
   "if (pm.response.code === 200) {",
-  "  pm.collectionVariables.set('accessToken', '');",
-  "  pm.collectionVariables.set('refreshToken', '');",
+  "  store.set('accessToken', '');",
+  "  store.set('refreshToken', '');",
   "}",
 ];
 
@@ -174,11 +176,12 @@ const collection = {
             reason: "Chest pain follow-up",
           },
           test: [
+            "const store = pm.environment.name ? pm.environment : pm.collectionVariables;",
             "const json = pm.response.json();",
             "if (json.data && json.data.id) {",
-            "  pm.collectionVariables.set('appointmentId', String(json.data.id));",
-            "  pm.collectionVariables.set('patientId', String(json.data.patientId));",
-            "  pm.collectionVariables.set('doctorId', String(json.data.doctorId));",
+            "  store.set('appointmentId', String(json.data.id));",
+            "  store.set('patientId', String(json.data.patientId));",
+            "  store.set('doctorId', String(json.data.doctorId));",
             "}",
           ],
         }),
@@ -221,9 +224,10 @@ const collection = {
               content: "Blood pressure is stable. Continue current medication.",
             },
             test: [
+              "const store = pm.environment.name ? pm.environment : pm.collectionVariables;",
               "const json = pm.response.json();",
               "if (json.data && json.data.id) {",
-              "  pm.collectionVariables.set('noteId', String(json.data.id));",
+              "  store.set('noteId', String(json.data.id));",
               "}",
             ],
           },
@@ -252,9 +256,10 @@ const collection = {
             { key: "file", type: "file", src: [] },
           ],
           test: [
+            "const store = pm.environment.name ? pm.environment : pm.collectionVariables;",
             "const json = pm.response.json();",
             "if (json.data && json.data.id) {",
-            "  pm.collectionVariables.set('reportId', String(json.data.id));",
+            "  store.set('reportId', String(json.data.id));",
             "}",
           ],
         }),
