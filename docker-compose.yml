@@ -7,6 +7,11 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       MYSQL_DATABASE: ${DB_NAME:-clinic_management}
 
+    # Port 3306 stays private on the internal Docker network (not exposed publicly).
+    # For local DB GUI access only, you can temporarily add:
+    # ports:
+    #   - "127.0.0.1:3306:3306"
+
     volumes:
       - dbdata:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -24,7 +29,8 @@ services:
     restart: unless-stopped
 
     ports:
-      - "${PORT:-3000}:${PORT:-3000}"
+      # Bind to localhost only so public traffic must go through Nginx (HTTPS).
+      - "127.0.0.1:${PORT:-3000}:${PORT:-3000}"
 
     environment:
       NODE_ENV: ${NODE_ENV:-production}
